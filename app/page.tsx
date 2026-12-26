@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
 
 type Stage = "Stage 1: Create Tracking Plan" | "Stage 2: Run QA Audit";
+type ThemeMode = "system" | "dark" | "light";
 
 interface DifyFile {
   url: string;
@@ -20,28 +21,88 @@ interface WorkflowOutputs {
 }
 
 export default function Home() {
-  const [stage, setStage] = useState<Stage>("Stage 1: Create Tracking Plan");
-  const [productUrl, setProductUrl] = useState(
-    "https://shree-portfolio-red.vercel.app/"
-  );
-  const [nomenclature, setNomenclature] = useState(
-    "Use lowercase snake_case in object_action (past tense) format for all Event Names (e.g., home_page_opened, resume_downloaded). All property names must also be lowercase snake_case."
-  );
-  const [commonProperties, setCommonProperties] = useState(
-    "distinct_id (str), page_url (str), device_type (str)"
-  );
-  const [specialRules, setSpecialRules] = useState(
-    "Create a separate <page>_page_opened event for every core page. Include entry_point (str) on any CTA or link clicked from multiple places."
-  );
-  const [file, setFile] = useState<File | null>(null);
+  // Theme state (System defaults to Dark)
+  const [theme, setTheme] = useState<ThemeMode>("dark");
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const themeMenuRef = useRef<HTMLDivElement>(null);
 
+  // Navigation state (Step 1 vs Step 2)
+  const [step, setStep] = useState<1 | 2>(1);
+
+  // Form inputs
+  const [productUrl, setProductUrl] = useState("");
+  const [stage, setStage] = useState<Stage | "">("");
+
+  // Stage 1 inputs
+  const [nomenclature, setNomenclature] = useState("");
+  const [commonProperties, setCommonProperties] = useState("");
+  const [specialRules, setSpecialRules] = useState("");
+
+  // Stage 2 inputs
+  const [file, setFile] = useState<File | null>(null);
+  const [fileLink, setFileLink] = useState("");
+  const [showLinkInput, setShowLinkInput] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Execution state
   const [loading, setLoading] = useState(false);
   const [statusText, setStatusText] = useState("");
   const [error, setError] = useState("");
   const [outputs, setOutputs] = useState<WorkflowOutputs | null>(null);
 
-  async function handleRun(e: React.FormEvent) {
+  const isDark = theme === "dark" || theme === "system";
+
+  // Close theme dropdown on outside click
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (
+        themeMenuRef.current &&
+        !themeMenuRef.current.contains(e.target as Node)
+      ) {
+        setThemeMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const canProceedStep1 = productUrl.trim().length > 0 && stage !== "";
+  const canExecuteStage2 = file !== null || fileLink.trim().length > 0;
+
+  function handleClear() {
+    setError("");
+    if (step === 1) {
+      setProductUrl("");
+      setStage("");
+    } else if (stage === "Stage 1: Create Tracking Plan") {
+      setNomenclature("");
+      setCommonProperties("");
+      setSpecialRules("");
+    } else if (stage === "Stage 2: Run QA Audit") {
+      setFile(null);
+      setFileLink("");
+      setShowLinkInput(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  function handleDrop(e: React.DragEvent) {
     e.preventDefault();
+    setIsDragging(false);
+    const dropped = e.dataTransfer.files?.[0];
+    if (dropped) {
+      setFile(dropped);
+      setFileLink("");
+      setShowLinkInput(false);
+      setError("");
+    }
+  }
+
+  async function handleExecute(e: React.FormEvent) {
+    e.preventDefault();
+    if (!stage) return;
+
     setError("");
     setOutputs(null);
     setLoading(true);
@@ -59,27 +120,36 @@ export default function Home() {
       };
 
       if (stage === "Stage 2: Run QA Audit") {
-        if (!file) {
+        if (file) {
+          setStatusText("Uploading tracking plan...");
+          const formData = new FormData();
+          formData.append("file", file);
+
+          const uploadRes = await fetch("/api/upload", {
+            method: "POST",
+            body: formData,
+          });
+          const uploadData = await uploadRes.json();
+          if (!uploadRes.ok) {
+            throw new Error(uploadData.error || "Upload failed");
+          }
+
+          inputs.tracking_plan = {
+            type: "document",
+            transfer_method: "local_file",
+            upload_file_id: uploadData.id,
+          };
+        } else if (fileLink.trim()) {
+          inputs.tracking_plan = {
+            type: "document",
+            transfer_method: "remote_url",
+            url: fileLink.trim(),
+          };
+        } else {
           throw new Error(
-            "Please upload your Tracking Plan (.xlsx) file first."
+            "Please upload your Tracking Plan (.xlsx) file or paste a file link."
           );
         }
-        setStatusText("Uploading tracking plan...");
-        const formData = new FormData();
-        formData.append("file", file);
-
-        const uploadRes = await fetch("/api/upload", {
-          method: "POST",
-          body: formData,
-        });
-        const uploadData = await uploadRes.json();
-        if (!uploadRes.ok) throw new Error(uploadData.error || "Upload failed");
-
-        inputs.tracking_plan = {
-          type: "document",
-          transfer_method: "local_file",
-          upload_file_id: uploadData.id,
-        };
       }
 
       setStatusText("Starting workflow...");
@@ -139,15 +209,30 @@ export default function Home() {
     }
   }
 
-  function extractFileUrl(out: WorkflowOutputs | null): string | null {
+  function extractFileInfo(
+    out: WorkflowOutputs | null
+  ): { url: string; filename: string } | null {
     if (!out) return null;
+    const defaultName =
+      stage === "Stage 1: Create Tracking Plan"
+        ? "tracking_plan.xlsx"
+        : "qa_bug_report.xlsx";
+
     const candidates = [out.tracking_plan_excel, out.qa_bug_report];
     for (const c of candidates) {
-      if (Array.isArray(c) && c[0]?.url) return c[0].url;
+      if (Array.isArray(c) && c[0]?.url) {
+        return { url: c[0].url, filename: c[0].filename || defaultName };
+      }
     }
     for (const val of Object.values(out)) {
-      if (Array.isArray(val) && val[0] && typeof val[0] === "object" && "url" in val[0]) {
-        return String((val[0] as DifyFile).url);
+      if (
+        Array.isArray(val) &&
+        val[0] &&
+        typeof val[0] === "object" &&
+        "url" in val[0]
+      ) {
+        const f = val[0] as DifyFile;
+        return { url: String(f.url), filename: f.filename || defaultName };
       }
     }
     return null;
@@ -155,10 +240,16 @@ export default function Home() {
 
   function extractSummary(out: WorkflowOutputs | null): string | null {
     if (!out) return null;
-    if (stage === "Stage 1: Create Tracking Plan" && typeof out.plan_summary === "string") {
+    if (
+      stage === "Stage 1: Create Tracking Plan" &&
+      typeof out.plan_summary === "string"
+    ) {
       return out.plan_summary;
     }
-    if (stage === "Stage 2: Run QA Audit" && typeof out.qa_summary === "string") {
+    if (
+      stage === "Stage 2: Run QA Audit" &&
+      typeof out.qa_summary === "string"
+    ) {
       return out.qa_summary;
     }
     for (const [k, val] of Object.entries(out)) {
@@ -169,171 +260,66 @@ export default function Home() {
     return null;
   }
 
-  const downloadUrl = extractFileUrl(outputs);
+  const fileInfo = extractFileInfo(outputs);
   const summaryMarkdown = extractSummary(outputs);
 
+  // Theme-aware classes
+  const bgMain = isDark
+    ? "bg-[#0c0c0e] text-zinc-100"
+    : "bg-zinc-50 text-zinc-900";
+  const bgPanel = isDark
+    ? "bg-[#141417] border-zinc-800/90"
+    : "bg-white border-zinc-200";
+  const textMuted = isDark ? "text-zinc-400" : "text-zinc-500";
+  const inputCls = isDark
+    ? "bg-[#1b1b1f] border-zinc-800 text-zinc-100 placeholder:text-zinc-500 focus:border-blue-500"
+    : "bg-white border-zinc-300 text-zinc-900 placeholder:text-zinc-400 focus:border-blue-600";
+  const btnSecondary = isDark
+    ? "border-zinc-700/80 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+    : "border-zinc-300 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900";
+
   return (
-    <main className="min-h-screen bg-white text-neutral-900 antialiased">
-      <div className="mx-auto max-w-2xl px-6 py-14">
-        <header className="pb-6 border-b border-neutral-200">
-          <h1 className="text-xl font-semibold tracking-tight">
-            Mixpanel QA &amp; Tracking Plan Agent
-          </h1>
-          <p className="mt-1 text-sm text-neutral-500">
-            Scan multi-page products to generate Mixpanel taxonomies, or run
-            automated live QA audits.
-          </p>
-        </header>
-
-        <div className="flex gap-6 border-b border-neutral-200 text-sm">
-          {(
-            [
-              "Stage 1: Create Tracking Plan",
-              "Stage 2: Run QA Audit",
-            ] as Stage[]
-          ).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => {
-                setStage(tab);
-                setOutputs(null);
-                setError("");
-              }}
-              className={`py-3 -mb-px border-b-2 transition-colors ${
-                stage === tab
-                  ? "border-neutral-900 font-medium text-neutral-900"
-                  : "border-transparent text-neutral-500 hover:text-neutral-800"
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
-
-        <form
-          onSubmit={handleRun}
-          className="py-8 space-y-5 border-b border-neutral-200"
-        >
-          <div>
-            <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 mb-1.5">
-              Product URL
-            </label>
-            <input
-              type="url"
-              required
-              value={productUrl}
-              onChange={(e) => setProductUrl(e.target.value)}
-              placeholder="https://your-product.com/"
-              className="w-full border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+    <div
+      className={`h-screen flex flex-col overflow-hidden antialiased transition-colors duration-150 ${bgMain}`}
+    >
+      {/* GLOBAL HEADER */}
+      <header
+        className={`h-14 shrink-0 px-5 flex items-center justify-between border-b ${bgPanel}`}
+      >
+        <div className="flex items-center gap-2.5">
+          {/* Custom Geometric Analytics Icon */}
+          <svg
+            width="28"
+            height="28"
+            viewBox="0 0 28 28"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="shrink-0"
+          >
+            <rect
+              width="28"
+              height="28"
+              rx="7"
+              fill={isDark ? "#1e1b4b" : "#eef2ff"}
             />
-          </div>
-
-          {stage === "Stage 1: Create Tracking Plan" ? (
-            <>
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 mb-1.5">
-                  Nomenclature Rules
-                </label>
-                <textarea
-                  rows={2}
-                  value={nomenclature}
-                  onChange={(e) => setNomenclature(e.target.value)}
-                  className="w-full border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 mb-1.5">
-                  Common Properties
-                </label>
-                <input
-                  type="text"
-                  value={commonProperties}
-                  onChange={(e) => setCommonProperties(e.target.value)}
-                  className="w-full border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 mb-1.5">
-                  Special Rules / Guardrails
-                </label>
-                <textarea
-                  rows={2}
-                  value={specialRules}
-                  onChange={(e) => setSpecialRules(e.target.value)}
-                  className="w-full border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
-                />
-              </div>
-            </>
-          ) : (
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 mb-1.5">
-                Tracking Plan (.xlsx)
-              </label>
-              <input
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                required
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
-                className="w-full border border-neutral-300 px-3 py-2 text-sm file:mr-3 file:border-0 file:bg-neutral-100 file:px-2.5 file:py-1 file:text-xs file:font-medium"
-              />
-            </div>
-          )}
-
-          <div className="pt-2 flex items-center gap-4">
-            <button
-              type="submit"
-              disabled={loading}
-              className="bg-neutral-900 text-white px-5 py-2 text-sm font-medium hover:bg-neutral-700 disabled:opacity-50"
-            >
-              {loading
-                ? "Running..."
-                : stage === "Stage 1: Create Tracking Plan"
-                ? "Generate Plan"
-                : "Run QA Audit"}
-            </button>
-            {loading && (
-              <span className="text-xs text-neutral-500">{statusText}</span>
-            )}
-          </div>
-
-          {error && <p className="text-sm text-red-600">{error}</p>}
-        </form>
-
-        {outputs && (
-          <section className="py-8 space-y-6">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-200">
-              <div>
-                <h2 className="text-sm font-semibold">Output Ready</h2>
-                {outputs.qa_user_id && (
-                  <p className="text-xs text-neutral-500 mt-0.5">
-                    QA Session: {outputs.qa_user_id}
-                  </p>
-                )}
-              </div>
-
-              {downloadUrl && (
-                <a
-                  href={downloadUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="border border-neutral-900 px-4 py-1.5 text-xs font-medium hover:bg-neutral-900 hover:text-white transition-colors"
-                >
-                  Download Excel (.xlsx)
-                </a>
-              )}
-            </div>
-
-            {summaryMarkdown && (
-              <div className="markdown-body text-sm leading-relaxed text-neutral-700">
-                <ReactMarkdown>{summaryMarkdown}</ReactMarkdown>
-              </div>
-            )}
-          </section>
-        )}
-      </div>
-    </main>
-  );
-}
+            <path
+              d="M6.5 19.5L11.2 12.2L15.6 16.4L21.5 8.5"
+              stroke="url(#met_grad)"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <circle cx="6.5" cy="19.5" r="2" fill="#6366f1" />
+            <circle cx="11.2" cy="12.2" r="2" fill="#818cf8" />
+            <circle cx="15.6" cy="16.4" r="2" fill="#38bdf8" />
+            <circle cx="21.5" cy="8.5" r="2.2" fill="#22d3ee" />
+            <defs>
+              <linearGradient
+                id="met_grad"
+                x1="6.5"
+                y1="19.5"
+                x2="21.5"
+                y2="8.5"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop stopColor="#6366f1
