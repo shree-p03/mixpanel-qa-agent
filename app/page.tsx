@@ -75,6 +75,7 @@ export default function Home() {
     if (step === 1) {
       setProductUrl("");
       setStage("");
+      setOutputs(null);
     } else if (stage === "Stage 1: Create Tracking Plan") {
       setNomenclature("");
       setCommonProperties("");
@@ -99,9 +100,8 @@ export default function Home() {
     }
   }
 
-  async function handleExecute(e: React.FormEvent) {
-    e.preventDefault();
-    if (!stage) return;
+  async function handleExecute() {
+    if (step !== 2 || !stage || loading) return;
 
     setError("");
     setOutputs(null);
@@ -401,10 +401,7 @@ export default function Home() {
         <aside
           className={`w-full lg:w-[390px] xl:w-[420px] shrink-0 flex flex-col border-b lg:border-b-0 lg:border-r ${bgPanel}`}
         >
-          <form
-            onSubmit={handleExecute}
-            className="flex-1 flex flex-col overflow-hidden"
-          >
+          <div className="flex-1 flex flex-col overflow-hidden">
             {/* Scrollable Form Area */}
             <div className="flex-1 overflow-y-auto p-6 space-y-5">
               {step === 1 ? (
@@ -427,7 +424,6 @@ export default function Home() {
                       </label>
                       <input
                         type="url"
-                        required
                         value={productUrl}
                         onChange={(e) => setProductUrl(e.target.value)}
                         placeholder="https://your-product.com/"
@@ -440,9 +436,12 @@ export default function Home() {
                         Select Stage <span className="text-red-500">*</span>
                       </label>
                       <select
-                        required
                         value={stage}
-                        onChange={(e) => setStage(e.target.value as Stage | "")}
+                        onChange={(e) => {
+                          setStage(e.target.value as Stage | "");
+                          setOutputs(null);
+                          setError("");
+                        }}
                         className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none transition-colors ${inputCls}`}
                       >
                         <option value="">Please select</option>
@@ -689,6 +688,7 @@ export default function Home() {
 
               {step === 1 ? (
                 <button
+                  key="btn-next"
                   type="button"
                   disabled={!canProceedStep1}
                   onClick={() => {
@@ -701,7 +701,9 @@ export default function Home() {
                 </button>
               ) : (
                 <button
-                  type="submit"
+                  key="btn-execute"
+                  type="button"
+                  onClick={handleExecute}
                   disabled={
                     loading ||
                     (stage === "Stage 2: Run QA Audit" && !canExecuteStage2)
@@ -712,7 +714,7 @@ export default function Home() {
                 </button>
               )}
             </div>
-          </form>
+          </div>
         </aside>
 
         {/* RIGHT PANEL: LIVE RESULTS */}
@@ -810,30 +812,121 @@ export default function Home() {
           ) : (
             /* EMPTY STATE */
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-              <div
-                className={`w-20 h-20 rounded-full flex items-center justify-center mb-5 border ${
-                  isDark
-                    ? "bg-indigo-500/10 border-indigo-500/20"
-                    : "bg-indigo-50 border-indigo-200"
-                }`}
-              >
+              <div className="relative flex items-center justify-center mb-6">
+                {/* Soft ambient indigo glow behind the radar */}
+                <div
+                  className={`absolute w-36 h-36 rounded-full blur-2xl pointer-events-none ${
+                    isDark ? "bg-indigo-500/20" : "bg-indigo-500/15"
+                  }`}
+                />
+
+                {/* Radar SVG */}
                 <svg
-                  className="w-9 h-9 text-indigo-400"
-                  viewBox="0 0 24 24"
+                  width="148"
+                  height="148"
+                  viewBox="0 0 160 160"
                   fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="relative z-10"
                 >
-                  <circle cx="12" cy="12" r="9" strokeDasharray="3 3" />
-                  <circle cx="12" cy="12" r="5" opacity="0.6" />
-                  <path d="M12 12L18 6" strokeWidth="2" strokeLinecap="round" />
-                  <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+                  <defs>
+                    <linearGradient
+                      id="radarSweep"
+                      x1="35"
+                      y1="35"
+                      x2="125"
+                      y2="35"
+                      gradientUnits="userSpaceOnUse"
+                    >
+                      <stop offset="0%" stopColor="#6366f1" stopOpacity="0" />
+                      <stop offset="100%" stopColor="#6366f1" stopOpacity="0.38" />
+                    </linearGradient>
+                    <radialGradient
+                      id="blipGlow"
+                      cx="50%"
+                      cy="50%"
+                      r="50%"
+                    >
+                      <stop offset="0%" stopColor="#818cf8" stopOpacity="0.9" />
+                      <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
+                    </radialGradient>
+                  </defs>
+
+                  {/* 4 concentric dashed rings */}
+                  <circle
+                    cx="80"
+                    cy="80"
+                    r="64"
+                    stroke={isDark ? "#6366f1" : "#4f46e5"}
+                    strokeOpacity={isDark ? "0.35" : "0.3"}
+                    strokeWidth="1.2"
+                    strokeDasharray="3 4"
+                  />
+                  <circle
+                    cx="80"
+                    cy="80"
+                    r="48"
+                    stroke={isDark ? "#6366f1" : "#4f46e5"}
+                    strokeOpacity={isDark ? "0.32" : "0.28"}
+                    strokeWidth="1.2"
+                    strokeDasharray="3 4"
+                  />
+                  <circle
+                    cx="80"
+                    cy="80"
+                    r="32"
+                    stroke={isDark ? "#6366f1" : "#4f46e5"}
+                    strokeOpacity={isDark ? "0.28" : "0.25"}
+                    strokeWidth="1.2"
+                    strokeDasharray="3 4"
+                  />
+                  <circle
+                    cx="80"
+                    cy="80"
+                    r="16"
+                    stroke={isDark ? "#6366f1" : "#4f46e5"}
+                    strokeOpacity={isDark ? "0.25" : "0.22"}
+                    strokeWidth="1.2"
+                    strokeDasharray="3 4"
+                  />
+
+                  {/* Radar sweep cone */}
+                  <path
+                    d="M80 80 L34.75 34.75 A64 64 0 0 1 125.25 34.75 Z"
+                    fill="url(#radarSweep)"
+                  />
+
+                  {/* Crisp sweep arm */}
+                  <line
+                    x1="80"
+                    y1="80"
+                    x2="125.25"
+                    y2="34.75"
+                    stroke="#818cf8"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                  />
+
+                  {/* Upper-left blip */}
+                  <circle cx="46" cy="48" r="8" fill="url(#blipGlow)" />
+                  <circle cx="46" cy="48" r="2.8" fill="#818cf8" />
+
+                  {/* Lower-right blip */}
+                  <circle cx="114" cy="112" r="8" fill="url(#blipGlow)" />
+                  <circle cx="114" cy="112" r="2.8" fill="#818cf8" />
+
+                  {/* Center dot */}
+                  <circle cx="80" cy="80" r="7" fill="url(#blipGlow)" />
+                  <circle cx="80" cy="80" r="3.5" fill="#818cf8" />
                 </svg>
               </div>
-              <h2 className="text-base font-semibold tracking-tight">
+
+              <h2 className="text-xl font-semibold tracking-tight">
                 Waiting for execution
               </h2>
-              <p className={`mt-1.5 max-w-sm text-xs leading-relaxed ${textMuted}`}>
+              <p
+                className={`mt-2 max-w-md text-sm leading-relaxed ${textMuted}`}
+              >
                 Complete the setup on the left to generate a tracking plan or
                 run a live Mixpanel QA audit.
               </p>
