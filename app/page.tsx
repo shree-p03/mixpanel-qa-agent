@@ -322,4 +322,525 @@ export default function Home() {
                 y2="8.5"
                 gradientUnits="userSpaceOnUse"
               >
-                <stop stopColor="#6366f1
+                <stop stopColor="#6366f1" />
+                <stop offset="1" stopColor="#22d3ee" />
+              </linearGradient>
+            </defs>
+          </svg>
+          <span className="text-[15px] font-semibold tracking-tight">
+            Mixpanel Event Tracker
+          </span>
+        </div>
+
+        {/* Single Appearance Dropdown */}
+        <div className="relative" ref={themeMenuRef}>
+          <button
+            type="button"
+            onClick={() => setThemeMenuOpen((o) => !o)}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${btnSecondary}`}
+          >
+            {theme === "light" ? (
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+            ) : theme === "dark" ? (
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            ) : (
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="2" y="3" width="20" height="14" rx="2" />
+                <path d="M8 21h8M12 17v4" />
+              </svg>
+            )}
+            <span className="capitalize">{theme}</span>
+            <svg className="w-3.5 h-3.5 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+
+          {themeMenuOpen && (
+            <div
+              className={`absolute right-0 mt-1.5 w-32 rounded-lg border shadow-lg py-1 z-50 text-xs ${
+                isDark
+                  ? "bg-[#1b1b1f] border-zinc-800 text-zinc-200"
+                  : "bg-white border-zinc-200 text-zinc-800"
+              }`}
+            >
+              {(["system", "dark", "light"] as ThemeMode[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => {
+                    setTheme(mode);
+                    setThemeMenuOpen(false);
+                  }}
+                  className={`w-full px-3 py-1.5 text-left capitalize flex items-center justify-between transition-colors ${
+                    theme === mode
+                      ? isDark
+                        ? "bg-zinc-800 text-white font-medium"
+                        : "bg-zinc-100 text-zinc-900 font-medium"
+                      : isDark
+                      ? "hover:bg-zinc-800/60"
+                      : "hover:bg-zinc-50"
+                  }`}
+                >
+                  <span>{mode}</span>
+                  {theme === mode && <span className="text-blue-500">✓</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* SPLIT-SCREEN BODY */}
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+        {/* LEFT PANEL: AGENT CONTROLS */}
+        <aside
+          className={`w-full lg:w-[390px] xl:w-[420px] shrink-0 flex flex-col border-b lg:border-b-0 lg:border-r ${bgPanel}`}
+        >
+          <form
+            onSubmit={handleExecute}
+            className="flex-1 flex flex-col overflow-hidden"
+          >
+            {/* Scrollable Form Area */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-5">
+              {step === 1 ? (
+                <>
+                  <div>
+                    <h1 className="text-lg font-semibold tracking-tight">
+                      Get Started
+                    </h1>
+                    <p className={`mt-1.5 text-xs leading-relaxed ${textMuted}`}>
+                      Enter your live product URL and choose whether to generate
+                      a new tracking plan or audit existing Mixpanel events.
+                    </p>
+                  </div>
+
+                  <div className="space-y-4 pt-1">
+                    <div>
+                      <label className="block text-xs font-medium mb-1.5">
+                        Live URL to connect the product{" "}
+                        <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="url"
+                        required
+                        value={productUrl}
+                        onChange={(e) => setProductUrl(e.target.value)}
+                        placeholder="https://your-product.com/"
+                        className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none transition-colors ${inputCls}`}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium mb-1.5">
+                        Select Stage <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        required
+                        value={stage}
+                        onChange={(e) => setStage(e.target.value as Stage | "")}
+                        className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none transition-colors ${inputCls}`}
+                      >
+                        <option value="">Please select</option>
+                        <option value="Stage 1: Create Tracking Plan">
+                          Stage 1: Create Tracking Plan
+                        </option>
+                        <option value="Stage 2: Run QA Audit">
+                          Stage 2: Run QA Audit
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+                </>
+              ) : stage === "Stage 1: Create Tracking Plan" ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep(1);
+                      setError("");
+                    }}
+                    className={`inline-flex items-center gap-1.5 text-xs font-medium transition-colors ${textMuted} hover:text-blue-500`}
+                  >
+                    <span>←</span> Back
+                  </button>
+
+                  <div>
+                    <h1 className="text-lg font-semibold tracking-tight">
+                      Define Nomenclature
+                    </h1>
+                    <p className={`mt-1.5 text-xs leading-relaxed ${textMuted}`}>
+                      Configure event naming conventions, required properties,
+                      and custom constraints.
+                    </p>
+                  </div>
+
+                  <div className="space-y-4 pt-1">
+                    <div>
+                      <label className="block text-xs font-medium mb-1.5">
+                        Event naming &amp; casing rules{" "}
+                        <span className={`font-normal ${textMuted}`}>
+                          (optional)
+                        </span>
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={nomenclature}
+                        onChange={(e) => setNomenclature(e.target.value)}
+                        placeholder="Enter naming and casing rules..."
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none transition-colors resize-none ${inputCls}`}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium mb-1.5">
+                        Global properties required on every event{" "}
+                        <span className={`font-normal ${textMuted}`}>
+                          (optional)
+                        </span>
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={commonProperties}
+                        onChange={(e) => setCommonProperties(e.target.value)}
+                        placeholder="Enter global properties..."
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none transition-colors resize-none ${inputCls}`}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium mb-1.5">
+                        Extra Context &amp; Guardrails{" "}
+                        <span className={`font-normal ${textMuted}`}>
+                          (optional)
+                        </span>
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={specialRules}
+                        onChange={(e) => setSpecialRules(e.target.value)}
+                        placeholder="Enter any extra context or guardrails..."
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none transition-colors resize-none ${inputCls}`}
+                      />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep(1);
+                      setError("");
+                    }}
+                    className={`inline-flex items-center gap-1.5 text-xs font-medium transition-colors ${textMuted} hover:text-blue-500`}
+                  >
+                    <span>←</span> Back
+                  </button>
+
+                  <div>
+                    <h1 className="text-lg font-semibold tracking-tight">
+                      Stage 2: Run QA Audit
+                    </h1>
+                    <p className={`mt-1.5 text-xs leading-relaxed ${textMuted}`}>
+                      Upload your tracking plan to verify live Mixpanel events
+                      and generate a bug report.
+                    </p>
+                  </div>
+
+                  <div className="space-y-3 pt-1">
+                    <label className="block text-xs font-medium">
+                      Tracking Plan File <span className="text-red-500">*</span>
+                    </label>
+
+                    {/* Hidden file input */}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".xlsx,.xls,.csv"
+                      className="hidden"
+                      onChange={(e) => {
+                        const picked = e.target.files?.[0] || null;
+                        if (picked) {
+                          setFile(picked);
+                          setFileLink("");
+                          setShowLinkInput(false);
+                          setError("");
+                        }
+                      }}
+                    />
+
+                    {/* Drag & Drop Zone */}
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setIsDragging(true);
+                      }}
+                      onDragLeave={() => setIsDragging(false)}
+                      onDrop={handleDrop}
+                      onClick={() => fileInputRef.current?.click()}
+                      className={`cursor-pointer rounded-xl border-2 border-dashed p-6 text-center transition-colors ${
+                        isDragging
+                          ? "border-blue-500 bg-blue-500/10"
+                          : isDark
+                          ? "border-zinc-700/80 bg-[#1b1b1f]/60 hover:border-zinc-600"
+                          : "border-zinc-300 bg-zinc-50 hover:border-zinc-400"
+                      }`}
+                    >
+                      <svg
+                        className={`mx-auto w-7 h-7 mb-2 ${textMuted}`}
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                      >
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="17 8 12 3 7 8" />
+                        <line x1="12" y1="3" x2="12" y2="15" />
+                      </svg>
+                      {file ? (
+                        <div className="space-y-1">
+                          <p className="text-xs font-medium text-blue-500 truncate px-2">
+                            {file.name}
+                          </p>
+                          <p className={`text-[11px] ${textMuted}`}>
+                            Click or drop another file to replace
+                          </p>
+                        </div>
+                      ) : (
+                        <p className={`text-xs ${textMuted}`}>
+                          Drag &amp; drop tracking plan (.xlsx) here
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Side-by-side Upload / Paste Link buttons */}
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${btnSecondary}`}
+                      >
+                        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                          <polyline points="17 8 12 3 7 8" />
+                          <line x1="12" y1="3" x2="12" y2="15" />
+                        </svg>
+                        Local upload
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowLinkInput((v) => !v)}
+                        className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                          showLinkInput
+                            ? "border-blue-500 text-blue-500 bg-blue-500/10"
+                            : btnSecondary
+                        }`}
+                      >
+                        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                        </svg>
+                        Paste file link
+                      </button>
+                    </div>
+
+                    {showLinkInput && (
+                      <input
+                        type="url"
+                        value={fileLink}
+                        onChange={(e) => {
+                          setFileLink(e.target.value);
+                          if (e.target.value.trim()) setFile(null);
+                        }}
+                        placeholder="https://example.com/tracking_plan.xlsx"
+                        className={`w-full rounded-lg border px-3 py-2 text-xs focus:outline-none transition-colors ${inputCls}`}
+                      />
+                    )}
+                  </div>
+                </>
+              )}
+
+              {error && (
+                <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+                  {error}
+                </div>
+              )}
+            </div>
+
+            {/* Fixed Bottom Action Bar (Uniform across all 3 screens) */}
+            <div
+              className={`shrink-0 px-6 py-4 border-t flex items-center justify-between ${
+                isDark ? "border-zinc-800/90" : "border-zinc-200"
+              }`}
+            >
+              <button
+                type="button"
+                onClick={handleClear}
+                disabled={loading}
+                className={`rounded-lg border px-4 py-2 text-xs font-medium transition-colors disabled:opacity-40 ${btnSecondary}`}
+              >
+                Clear
+              </button>
+
+              {step === 1 ? (
+                <button
+                  type="button"
+                  disabled={!canProceedStep1}
+                  onClick={() => {
+                    setError("");
+                    setStep(2);
+                  }}
+                  className="rounded-lg bg-blue-600 px-5 py-2 text-xs font-medium text-white hover:bg-blue-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Next →
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={
+                    loading ||
+                    (stage === "Stage 2: Run QA Audit" && !canExecuteStage2)
+                  }
+                  className="rounded-lg bg-blue-600 px-5 py-2 text-xs font-medium text-white hover:bg-blue-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {loading ? "Running..." : "Execute →"}
+                </button>
+              )}
+            </div>
+          </form>
+        </aside>
+
+        {/* RIGHT PANEL: LIVE RESULTS */}
+        <main className="flex-1 flex flex-col overflow-hidden">
+          {loading ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
+              <div className="w-10 h-10 rounded-full border-2 border-blue-500/30 border-t-blue-500 animate-spin mb-4" />
+              <p className="text-sm font-medium">Executing Agent Workflow</p>
+              <p className={`mt-1 text-xs ${textMuted}`}>
+                {statusText || "Connecting to Dify..."}
+              </p>
+            </div>
+          ) : outputs ? (
+            <div className="flex-1 flex flex-col overflow-hidden">
+              {/* STICKY PINNED TOP BOX (Never moves when scrolling summary) */}
+              {fileInfo && (
+                <div
+                  className={`shrink-0 px-6 py-4 border-b ${
+                    isDark
+                      ? "bg-[#111114] border-zinc-800/90"
+                      : "bg-white border-zinc-200"
+                  }`}
+                >
+                  <div
+                    className={`rounded-xl border px-4 py-3 flex items-center justify-between gap-4 ${
+                      isDark
+                        ? "bg-[#18181c] border-zinc-800"
+                        : "bg-zinc-50 border-zinc-200"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {/* Excel Icon */}
+                      <div className="w-9 h-9 rounded-lg bg-emerald-600/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                        <span className="text-xs font-bold text-emerald-500">
+                          X
+                        </span>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium truncate">
+                          {fileInfo.filename}
+                        </p>
+                        <p className={`text-[11px] truncate ${textMuted}`}>
+                          {outputs.qa_user_id
+                            ? `QA User ID: ${outputs.qa_user_id}`
+                            : `Generated for ${productUrl}`}
+                        </p>
+                      </div>
+                    </div>
+
+                    <a
+                      href={fileInfo.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-500 transition-colors"
+                    >
+                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                      </svg>
+                      Download .xlsx
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {/* SCROLLABLE SUMMARY BELOW */}
+              <div className="flex-1 overflow-y-auto px-6 py-6">
+                <div className="max-w-3xl">
+                  <h2 className="text-base font-semibold tracking-tight mb-4">
+                    {stage === "Stage 1: Create Tracking Plan"
+                      ? "Tracking Plan Summary"
+                      : "Audit Report Summary"}
+                  </h2>
+
+                  {summaryMarkdown ? (
+                    <div
+                      className={`text-sm leading-relaxed space-y-3 [&_h1]:text-base [&_h1]:font-semibold [&_h2]:text-sm [&_h2]:font-semibold [&_h2]:mt-5 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:mt-4 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1.5 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-xs ${
+                        isDark
+                          ? "text-zinc-300 [&_h1]:text-white [&_h2]:text-white [&_h3]:text-white [&_strong]:text-zinc-100 [&_code]:bg-zinc-800 [&_code]:text-blue-300"
+                          : "text-zinc-700 [&_h1]:text-zinc-900 [&_h2]:text-zinc-900 [&_h3]:text-zinc-900 [&_strong]:text-zinc-900 [&_code]:bg-zinc-200/70 [&_code]:text-blue-700"
+                      }`}
+                    >
+                      <ReactMarkdown>{summaryMarkdown}</ReactMarkdown>
+                    </div>
+                  ) : (
+                    <p className={`text-xs ${textMuted}`}>
+                      Workflow completed. Download the Excel file above to view
+                      full details.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* EMPTY STATE */
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
+              <div
+                className={`w-20 h-20 rounded-full flex items-center justify-center mb-5 border ${
+                  isDark
+                    ? "bg-indigo-500/10 border-indigo-500/20"
+                    : "bg-indigo-50 border-indigo-200"
+                }`}
+              >
+                <svg
+                  className="w-9 h-9 text-indigo-400"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  <circle cx="12" cy="12" r="9" strokeDasharray="3 3" />
+                  <circle cx="12" cy="12" r="5" opacity="0.6" />
+                  <path d="M12 12L18 6" strokeWidth="2" strokeLinecap="round" />
+                  <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+                </svg>
+              </div>
+              <h2 className="text-base font-semibold tracking-tight">
+                Waiting for execution
+              </h2>
+              <p className={`mt-1.5 max-w-sm text-xs leading-relaxed ${textMuted}`}>
+                Complete the setup on the left to generate a tracking plan or
+                run a live Mixpanel QA audit.
+              </p>
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
