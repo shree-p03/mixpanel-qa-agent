@@ -68,7 +68,10 @@ export default function Home() {
   }, []);
 
   const canProceedStep1 = productUrl.trim().length > 0 && stage !== "";
+  const canExecuteStage1 = nomenclature.trim().length > 0;
   const canExecuteStage2 = file !== null || fileLink.trim().length > 0;
+
+  const NOMENCLATURE_REQUIRED_ERROR = "Event naming & casing rules is required.";
 
   function handleClear() {
     setError("");
@@ -103,6 +106,11 @@ export default function Home() {
   async function handleExecute() {
     if (step !== 2 || !stage || loading) return;
 
+    if (stage === "Stage 1: Create Tracking Plan" && !nomenclature.trim()) {
+      setError(NOMENCLATURE_REQUIRED_ERROR);
+      return;
+    }
+
     setError("");
     setOutputs(null);
     setLoading(true);
@@ -112,7 +120,7 @@ export default function Home() {
         product_url: productUrl.trim(),
         stage,
         nomenclature:
-          stage === "Stage 1: Create Tracking Plan" ? nomenclature : "",
+          stage === "Stage 1: Create Tracking Plan" ? nomenclature.trim() : "",
         common_properties:
           stage === "Stage 1: Create Tracking Plan" ? commonProperties : "",
         special_rules:
@@ -482,14 +490,26 @@ export default function Home() {
                     <div>
                       <label className="block text-xs font-medium mb-1.5">
                         Event naming &amp; casing rules{" "}
-                        <span className={`font-normal ${textMuted}`}>
-                          (optional)
-                        </span>
+                        <span className="text-red-500">*</span>
                       </label>
                       <textarea
+                        required
                         rows={3}
                         value={nomenclature}
-                        onChange={(e) => setNomenclature(e.target.value)}
+                        onChange={(e) => {
+                          setNomenclature(e.target.value);
+                          if (
+                            error === NOMENCLATURE_REQUIRED_ERROR &&
+                            e.target.value.trim()
+                          ) {
+                            setError("");
+                          }
+                        }}
+                        onBlur={() => {
+                          if (!nomenclature.trim()) {
+                            setError(NOMENCLATURE_REQUIRED_ERROR);
+                          }
+                        }}
                         placeholder="Enter naming and casing rules..."
                         className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none transition-colors resize-none ${inputCls}`}
                       />
@@ -706,6 +726,8 @@ export default function Home() {
                   onClick={handleExecute}
                   disabled={
                     loading ||
+                    (stage === "Stage 1: Create Tracking Plan" &&
+                      !canExecuteStage1) ||
                     (stage === "Stage 2: Run QA Audit" && !canExecuteStage2)
                   }
                   className="rounded-lg bg-blue-600 px-5 py-2 text-xs font-medium text-white hover:bg-blue-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
